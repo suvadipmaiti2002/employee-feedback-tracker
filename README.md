@@ -1,62 +1,94 @@
-# Crystal People (Lite)
+# Bloomdesk
 
-A monthly performance check-in prototype for a small team. Managers submit monthly reviews; employees view their score history and manager feedback. The project is planned around a React frontend, a Node.js/Express REST API, and Supabase hosted PostgreSQL.
+Bloomdesk is a monthly employee check-in application. Managers record monthly reviews with ratings and written feedback; employees can view their scores and feedback over time.
 
-## Assessment requirements
+## Features
 
-- Manager and employee experiences.
-- Monthly scores from 1–5 for Output Quality, Reliability, and Teamwork.
-- A written manager comment on each review.
-- Employee timeline of monthly scores and feedback.
-- Supabase persistence, with one review per employee per month.
-- A meaningful free AI API feature.
-- Submission artifacts: hosted app link, GitHub link, one-page technical document, and a short AI rationale/future-improvements note.
+- Separate manager and employee experiences with email/password sign-in and backend-issued JWTs.
+- Manager dashboard with team review status, review-month filtering, review history, and review editing.
+- Employee feedback timeline with month filtering.
+- Monthly ratings for Output Quality, Reliability, and Teamwork, each scored from 1 to 5.
+- Optional AI-assisted review comment suggestions using the ratings and an optional draft. Suggestions remain editable and are never submitted automatically.
+- Supabase-hosted PostgreSQL persistence with one review per employee per month.
 
-## Project status
+## Technology
 
-The backend includes email/password login with backend-issued JWTs, review CRUD, and Supabase persistence. The React frontend includes role-based manager and employee dashboards, monthly review creation, an optional AI writing helper, and an employee feedback timeline. Supabase credentials and migrations still need to be applied in your Supabase project.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Axios
+- **Backend:** Node.js, TypeScript, Express 5, Zod, JWT
+- **Database:** Supabase-hosted PostgreSQL via `pg`
+- **AI:** Google Gemini, called by the backend only
 
-See [PLAN.md](PLAN.md) for architecture, data model, API outline, and phased implementation milestones. See [AGENTS.md](AGENTS.md) for repository-level instructions for contributors and coding agents.
-
-## Planned structure
+## Repository layout
 
 ```text
-frontend/     React + TypeScript + Vite + Tailwind frontend
-backend/      Node.js + TypeScript + Express REST API
-backend/supabase/ SQL migrations
-backend/src/scripts/seed-users.ts  repeatable password-hashing user seed
-docs/         Technical submission document and AI reflection
+frontend/                       React + TypeScript + Vite application
+backend/                        Express API
+backend/supabase/migrations/    Ordered PostgreSQL migrations
+backend/src/scripts/seed-users.ts  Repeatable demo-user seed
+TECHNICAL_OVERVIEW.md           Architecture and implementation notes
+user-guide.md                   Demo account and workflow guide
 ```
 
-The Express API is the frontend's data boundary. It connects to Supabase-hosted PostgreSQL with a server-side database connection and calls Gemini from the server so the API key stays private. Supabase provides the managed PostgreSQL database; a separately hosted PostgreSQL server is not planned.
+## Local setup
 
-## Planned setup
+### Backend
 
-The backend setup is documented in [backend/README.md](backend/README.md). The local workflow is:
+1. Create a Supabase project and copy a PostgreSQL connection string from its **Connect** panel. Use the session pooler if the host cannot reach the direct IPv6 endpoint.
+2. From `backend/`, install packages and create the local environment file:
 
-1. Create a Supabase project and copy its PostgreSQL connection string.
-2. Copy `backend/.env.example` to `backend/.env`; set `DATABASE_URL`, JWT secret, and seed passwords.
-3. From `backend/`, run `npm install`, `npm run db:migrate`, then `npm run db:seed`.
-4. Start the Express API with `npm run dev`.
-5. Optionally set `GEMINI_API_KEY` in `backend/.env` to enable the feedback writing suggestion.
-6. From `frontend/`, run `npm install`, copy `.env.example` to `.env`, and set `VITE_API_BASE_URL` if the API is not at `http://localhost:4000/api/v1`.
-7. Start the frontend with `npm run dev` from `frontend/`.
+   ```powershell
+   npm install
+   Copy-Item .env.example .env
+   ```
 
-Never commit populated environment files or real credentials. `DATABASE_URL`, the JWT signing secret, and AI API key belong only in the server environment. The frontend must not receive them.
+3. Set `DATABASE_URL`, a random `JWT_SECRET` of at least 32 characters, and `SEED_MANAGER_PASSWORD` / `SEED_EMPLOYEE_PASSWORD` in `backend/.env`. Optionally set `GEMINI_API_KEY` to enable AI suggestions.
+4. Apply migrations and seed fictional demo accounts:
 
-## Prototype identity model
+   ```powershell
+   npm run db:migrate
+   npm run db:seed
+   ```
 
-The assessment permits hardcoded users. This implementation instead seeds a small set of demo accounts with hashed passwords and uses backend-issued JWTs for login, so the role-based API flow is explicit and can be extended later. Seed passwords come from backend environment variables and should be changed before any public demo.
+5. Start the API:
 
-## AI feature
+   ```powershell
+   npm run dev
+   ```
 
-Gemini suggests a clear, constructive review comment using the manager's optional draft and the output quality, reliability, and teamwork ratings. Provider code is isolated in `backend/src/integrations/gemini/`; the manager can edit or reject the suggestion, and it is never saved automatically. Ratings guide the wording but do not let the model invent events, reasons, or performance facts. The app should still allow a review submission if Gemini is unavailable. Requests avoid employee-identifying details.
+The API health endpoint is `http://localhost:4000/api/v1/health`.
+
+### Frontend
+
+1. From `frontend/`, install dependencies and create the environment file:
+
+   ```powershell
+   npm install
+   Copy-Item .env.example .env
+   ```
+
+2. Set `VITE_API_BASE_URL` if the API is not at `http://localhost:4000/api/v1`.
+3. Start the Vite development server:
+
+   ```powershell
+   npm run dev
+   ```
+
+## Deployment
+
+The frontend and API deploy as separate services. Configure the frontend's `VITE_API_BASE_URL` to the deployed API's `/api/v1` URL. Configure the API's `CORS_ORIGINS` to the deployed frontend origin and set `NODE_ENV=production`, `DATABASE_URL`, and a strong `JWT_SECRET` in the hosting provider's environment settings. Keep database and AI credentials on the backend; `VITE_` variables are public in the browser build.
+
+Before deploying, apply pending migrations to the intended demo database and prepare demo users. The seed script intentionally refuses to run when `NODE_ENV=production`; seed a separate fictional demo database from a trusted environment instead. Never run the demo seed against real employee data.
 
 ## Documentation
 
 - [Technical overview](TECHNICAL_OVERVIEW.md)
-- [Project plan](PLAN.md)
-- [Agent and contributor guidance](AGENTS.md)
-- `docs/ai-reflection.md` — planned explanation of the AI choice and future improvements
+- [Contributor and agent instructions](AGENTS.md)
+- [Backend API and setup guide](backend/README.md)
 
-The final two documents and deployment links will be produced after implementation.
+## Prototype limits
+
+This is an assessment/demo prototype. It has role checks but no manager-to-team membership authorization, and it does not implement refresh-token or token-revocation flows. Use fictional data only until team-level authorization and production operational controls are added.
+
+## Security
+
+Never commit populated `.env` files, database connection strings, JWT secrets, or AI provider keys. Do not place backend secrets in frontend environment variables. Share demo passwords privately, not in this repository.
